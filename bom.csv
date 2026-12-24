@@ -1,0 +1,12 @@
+item,part,qty,each_usd,source_of_price,notes
+Display board,Waveshare ESP32-S3-Touch-AMOLED-1.75 (plain),1,30-40,maker's page 2026-12-24,-G version adds GPS
+Power converter,12 V to 5 V sealed motorcycle converter with USB-C plug,1,10,estimate,2 A or more; short lead
+Fuse holder,inline blade fuse holder with 2 A fuse,1,3,estimate,
+Button,sealed momentary push button 12 mm,1,3,estimate,IP67
+Connector,Superseal 1.5 2-way pair,1,0,already in the connector kit,
+Wire,20 AWG,1 m,0,already bought for the box,
+Housing,ASA filament,about 40 g,1,estimate,
+Lens,none: the board's own glass,0,0,,sealed to the bezel with a gasket
+Gasket,1.5 mm silicone cord or printed TPU ring,1,2,estimate,
+Screws,M3 x 10 and heat-set inserts,3,0,same as the box case,
+Mount,bracket to suit the bike,1,0,printed,
