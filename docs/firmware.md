@@ -1,6 +1,41 @@
 # Firmware
 
-Not written yet. This is the plan it will be written to.
+Version 0.1. **It has never run on a board.** What that means, exactly:
+
+| Part | State |
+|---|---|
+| Reading the box's stream | Tested on a computer, including against the box's own source that writes it |
+| Readings, ages, link state, warnings, pages and brightness steps | Tested on a computer |
+| Drawing the pages | Tested on a computer; the pictures in [screens.md](screens.md) are its output |
+| Panel, wifi, button, stored settings, setup page, firmware upload | Compiles for the board. Untried. |
+
+## Building and loading
+
+```
+python3 run_tests.py              # tests; needs g++
+python3 run_tests.py --pictures   # tests, then redraw docs/screens/*.png; needs Pillow
+cd firmware
+pio run                           # build; needs PlatformIO
+pio run -t upload                 # load over the board's USB-C port
+pio device monitor                # what it says while it runs
+```
+
+If the upload cannot find the board, unplug it, hold its BOOT button, plug it back in, and try
+again. After the first load, new firmware can go in from the setup page.
+
+Without PlatformIO, the whole thing can be loaded from one file with Espressif's `esptool`:
+
+```
+pip install esptool
+esptool --chip esp32s3 write_flash 0x0 16M-Dash-firmware-0.1-full.bin
+```
+
+The `-full` file is the bootloader, partition table and firmware together, for a first load at
+address 0. The plain `.bin` is the firmware alone, for the setup page's "Load new firmware".
+
+With the box's repo cloned beside this one (or its path in `M16_BOX`), the tests also run the
+box's own `m16_text.h` and check that every line it writes is read back as the values the box
+meant. Without it that check is skipped and the run says so.
 
 ## What it talks to
 
@@ -45,7 +80,7 @@ data: waiting for the ECU
 with one of: `starting`, `waiting for the ECU`, `handshake`, `polling`, `running a test`,
 `ECU lost`, `line fault: the box cannot hear its own bytes`.
 
-That is everything the first version needs. It never opens `/link` and never posts to `/command`.
+That is everything this version uses. It never opens `/link` and never posts to `/command`.
 
 Things worth knowing about the box's side:
 
@@ -60,56 +95,63 @@ Things worth knowing about the box's side:
 - **The box's wifi can be turned off** with a short press of its BOOT button, and it remembers.
   If the display never finds the network, look there first.
 
+## How it treats what it reads
+
+- A line is taken whole or not at all. Fifteen columns, each a plain number in a sane range, the
+  status as two hex digits; only the four wideband columns may be empty. Anything else is counted
+  and dropped, and the last good reading stands until it ages out.
+- A reading is white for one second, grey until three, and then gone: the Link page takes over.
+- If the stream says nothing for five seconds it is closed and asked for again. The box speaks at
+  least once a second, so silence means the connection is dead.
+- The display joins whatever network has the stored name with the box's password, and asks the
+  access point itself for `/events`.
+
 ## Parts of the program
 
-Laid out like the box's firmware: everything that can be tested on a computer is kept apart from
-everything that needs the board.
-
-| Part | Does | Runs on a computer |
+| Where | Does | Runs on a computer |
 |---|---|---|
-| `feed` | Turns the bytes of the event stream into readings and status. Rejects a short or damaged line whole. | yes |
-| `model` | Latest readings with their ages, the 30-second lambda trace, which warnings are up and which have been put away | yes |
-| `pages` | Draws each page into a 466 x 466 buffer from the model | yes: writes PNGs |
-| `settings` | Stored settings, with a version number | yes |
-| `net` | Joins the box, holds the request open, reconnects | board only |
-| `panel` | Sends the buffer to the AMOLED, sets brightness, shifts the picture against burn-in | board only |
-| `input` | The button; touch in setup only | board only |
-| `setup` | The access point, setup page and firmware upload | board only |
+| `firmware/lib/dash/dash_feed` | Turns the bytes of the event stream into readings and status words | yes |
+| `firmware/lib/dash/dash_model` | Latest readings and their ages, link state, the 30-second lambda trace, warnings, the settings and their limits | yes |
+| `firmware/lib/dash/dash_canvas` | A 466 x 466 picture in memory: arcs, lines, discs, boxes, text | yes |
+| `firmware/lib/dash/dash_fonts` | The two Barlow faces as bitmaps, made by `tools/make_fonts.py` | yes |
+| `firmware/lib/dash/dash_pages` | Draws each page from the model | yes |
+| `firmware/src/main.cpp` | The panel, the wifi and the stream, the button, stored settings, setup mode and firmware upload | board only |
+| `firmware/host/` | The tests, and the program that writes the pages as pictures | |
 
 ## Drawing
 
-- Built with PlatformIO for the ESP32-S3, Arduino framework, as the box is.
-- The panel's driver chip is a CO5300 on four-line SPI. The maker publishes example code for it.
-  Which graphics library to build on gets decided with the board on the bench, not before.
-- Pages are drawn with plain shapes and two sizes of one typeface (Barlow Condensed, the one the
-  project's site uses, licensed for this). No widget toolkit: five fixed pages do not need one, and
-  drawing straight to a buffer is what makes the pages testable as pictures.
-- Only what changed is redrawn. The rim arc and the numbers change; the labels do not.
-- Ten frames a second is plenty for numbers. The rim arc can follow every sample.
-
-## Tests
-
-- **Feed:** a recording of the box's real `/events` output, plus lines cut short, lines with
-  empty lambda columns, and rubbish, as fixtures.
-- **Model:** ages, the stale and dead thresholds, each warning going up, being put away, clearing
-  and coming back.
-- **Pages:** each page drawn from fixed readings and compared with a stored picture. This is also
-  how the drawings in screens.md get replaced by the real thing.
-- **Against the box:** the box's firmware already builds for the desktop for its own tests. The
-  display's `feed` gets run against that, so the two cannot drift apart without a test failing.
+- PlatformIO, the ESP32-S3 Arduino framework, and the GFX Library for Arduino for the panel, set up
+  with the numbers from the maker's own example for this board.
+- Each frame is drawn whole into memory and sent whole: 15 times a second while readings arrive,
+  4 times a second otherwise. If that proves slow on the real panel, the next step is to send only
+  what changed.
+- Shapes and text are smoothed at their edges by the drawing code itself. Text is two faces,
+  Barlow Condensed SemiBold Italic for numbers and Barlow Medium for names, both under the SIL
+  Open Font License (`tools/fonts/OFL.txt`).
+- The large number sizes hold only digits, the point and the minus sign, to save space.
 
 ## Starting up, in order
 
-1. Panel on, dim, showing the Link page.
-2. Button held: setup mode. Otherwise join the stored network.
-3. Joined: open `/events`. Not joined after 10 seconds: say so and keep trying.
-4. First status line: show the box's words.
-5. First sample: go to the page last used.
+1. Panel on at its dimmest.
+2. Button held for two seconds, or no box chosen: setup mode. Otherwise look for the stored
+   network; the Link page says "Looking for the box".
+3. Joined: ask for `/events`. "Found the box".
+4. First status line: "Waiting for the ECU", with the box's words beneath.
+5. First sample: the page last used.
 
 The aim is readings on the screen within about ten seconds of key on. That is a guess until both
 are on a bench together.
 
-## Updates
+## Setup mode and updates
 
-From the setup page, over wifi, the way the box does it. The board's USB-C port is the fallback
-and needs no adapter.
+In setup mode the display is an access point called "16M Dash" with a password it makes up each
+time and shows on its screen. Its page at `http://192.168.4.1/` lists the wifi networks it can
+see, takes the box's code, the battery type, units and the limits, and has a link to load a new
+`.bin`. Saving restarts it. Turning the key off leaves setup mode without changing anything.
+
+## Not in this version
+
+- Fault codes (the display would have to ask the box a question).
+- The touch screen, GPS, motion sensor, clock, card slot, speaker and microphones on the board.
+- Automatic dimming at night.
+- Sending only the changed part of the picture.

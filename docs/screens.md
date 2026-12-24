@@ -1,7 +1,9 @@
 # The pages
 
-Drawn at the screen's real size, 466 x 466, as pictures of what the firmware will draw. They are
-drawings, not screenshots: no firmware exists yet. The numbers in them are made up.
+Made by the firmware's own drawing code, run on a computer, at the screen's real size of
+466 x 466. They are not photographs: the firmware has not run on a board yet, and a real panel
+will differ in colour and brightness. The numbers in them are made up.
+`python3 run_tests.py --pictures` makes them again.
 
 ![The five pages](screens/all.png)
 
@@ -60,10 +62,26 @@ which of these is true: looking for the box, joined and waiting for the ECU, ECU
   what to look at.
 - Amber warnings use the same page with an amber ring.
 - One press puts it away. It comes back only if the reading recovers and crosses the limit again.
-- A red warning that is put away leaves a red dot on every other page until it clears.
+- A red warning that is put away leaves a red dot near the top of the Ride, Mixture and Engine
+  pages until it clears.
+
+![Ride with a warning put away](screens/ride-put-away.png)
+
+## Other states
+
+| | |
+|---|---|
+| ![](screens/ride-no-wideband.png) | No wideband: battery volts take the middle, and air temperature the lower right. Amber here because 12.4 V with the engine running is under the limit. |
+| ![](screens/ride-stale.png) | A reading over a second old: everything goes grey, whatever colour it was. After three seconds the Link page takes over. |
+| ![](screens/ride-shift.png) | At the shift point the rim flashes red. |
+| ![](screens/warning-amber.png) | An amber warning. |
+| ![](screens/warning-ecu-lost.png) | The box has said it lost the ECU. |
+| ![](screens/link-waiting.png) | Joined to the box, which is waiting for the ECU. The line under the dots is the box's own words. |
+| ![](screens/setup.png) | Setup mode. The password is new each time. |
+| ![](screens/engine-fahrenheit.png) | °F, if chosen in setup. |
 
 ## Against burn-in
 
-- The whole picture moves by a few pixels every minute or so.
+- The whole picture moves by two pixels every minute, round a small circuit.
 - Names and scale marks are drawn in grey, which ages the panel less than white.
 - After the engine has been stopped for a minute, the display dims to its lowest level.

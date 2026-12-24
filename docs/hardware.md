@@ -16,8 +16,22 @@
 | Versions | Plain; -B with a plastic case; -G with a GPS receiver and antenna. A separate part, 1.75C, has an aluminium case. |
 | Price | $29.99 to $39.99 across the versions |
 
-Buy the **plain** one first. The -G is the one to get if the logger idea in design.md is ever
-taken up.
+The **-G** version is the one on order. Its GPS receiver, like the motion sensor, clock and card
+slot on every version, is left switched off by this firmware; they are there for the logger idea
+in design.md.
+
+Pins the firmware uses, from the maker's hardware reference and `pin_config.h`:
+
+| Signal | GPIO |
+|---|---|
+| Panel chip select, clock | 12, 38 |
+| Panel data 0 to 3 | 4, 5, 6, 7 |
+| Panel reset | 39 |
+| The button | 16 (expansion header pin 8) |
+| The board's BOOT button, which does the same | 0 |
+
+Brightness is a command to the panel, not a pin. On the -G version GPIO 17 and 18, the other two
+header pins, may be wired to the GPS receiver, which is why the button is on 16.
 
 ### Why this one
 
@@ -64,12 +78,12 @@ plug goes into the board inside the housing.
 
 ## The button
 
-One sealed momentary button, wired between a GPIO on the 8-pin header and ground. The processor's
-own pull-up is enough.
+One sealed momentary button, wired between pin 8 of the 8-pin header (GPIO 16) and pin 2 (ground).
+The processor's own pull-up is enough. On the bench the board's own BOOT button does the same.
 
 - Short press: next page, or put a warning away.
-- Long press: brightness.
-- Held at power-up: setup mode.
+- Held for 0.7 seconds: brightness, full to middle to dim and round again.
+- Held for two seconds from power-up: setup mode.
 
 Where it goes is a housing question: on the pod itself is simplest. A remote button by the left
 grip is nicer and is one more wire.
@@ -80,7 +94,7 @@ grip is nicer and is one more wire.
 switched 12 V --- 2 A fuse --- [12 V to 5 V converter] === USB-C === [display board]
 ground ----------------------- [12 V to 5 V converter]
 
-[display board] header GPIO --- button --- header GND
+[display board] header pin 8 (GPIO 16) --- button --- header pin 2 (GND)
 ```
 
 Two wires to the bike. Use the same connector family as the box's leads: a 2-way Superseal.

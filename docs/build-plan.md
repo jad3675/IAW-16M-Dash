@@ -5,11 +5,15 @@ anything.
 
 ## 1. One board, on the desk. About $35.
 
-Buy the plain board. Load the maker's demo. Then:
+The -G board is on order. Load this repo's firmware over USB-C (`cd firmware && pio run -t upload`).
+With no box chosen it starts in setup mode, which is itself the first test: the panel lights, the
+text is the right way up and in the middle, and the setup page can be reached. Then:
 
 - **Take it outside at noon.** White numbers on black, full brightness, at arm's length, with and
   without a hand held over it as a hood, and through a visor. If it cannot be read, stop here and
   look at the black-and-white memory display in hardware.md.
+- **Tell me what is wrong with the picture.** Colours swapped, picture off-centre, mirrored, or
+  torn: each is a one-line fix once it has been seen.
 - **Leave it in a car in the sun** for an afternoon, running. Does it survive, does it dim itself,
   does the picture ghost?
 - **Measure what it draws** at 5 V, bright and dim.
@@ -18,7 +22,7 @@ Buy the plain board. Load the maker's demo. Then:
 
 ## 2. It joins the box. No more money.
 
-Write `feed`, `model` and one plain page. Board on USB power on the bench, box on the bench with
+Set it up with the box's network and code. Board on USB power on the bench, box on the bench with
 the bike or the ECU simulator.
 
 - Does it join every time? How long from power to first reading?
@@ -37,7 +41,8 @@ Power converter, fuse, a Superseal on the lead. Dual Lock on the dash surround. 
 
 ## 4. The real pages
 
-All five, the warnings, setup mode, updates, burn-in protection. Tests as in firmware.md.
+Written, and waiting on steps 1 to 3 to show what is wrong with them on a real panel and a real
+ride: sizes, colours, which page is worth having, the warning limits.
 
 ## 5. The housing
 

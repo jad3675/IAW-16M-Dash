@@ -1,0 +1,20 @@
+// Draws whatever the model says should be on the screen.
+#pragma once
+#include "dash_canvas.h"
+#include "dash_model.h"
+
+namespace dash {
+
+/** One whole frame. `version` is this firmware's, for the Link page. */
+void draw(Canvas& c, const Model& m, const char* version);
+
+// Each page by itself, for tests and pictures.
+void drawRide(Canvas& c, const Model& m);
+void drawMixture(Canvas& c, const Model& m);
+void drawEngine(Canvas& c, const Model& m);
+void drawLink(Canvas& c, const Model& m, const char* version);
+void drawWarning(Canvas& c, const Model& m, Warn w);
+/** Shown in setup mode: the network the display has made and how to reach its page. */
+void drawSetup(Canvas& c, const char* network, const char* password, const char* address);
+
+}  // namespace dash

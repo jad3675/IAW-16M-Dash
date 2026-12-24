@@ -33,9 +33,8 @@ Five pages. One button steps through them. [screens.md](screens.md) has the draw
 - **Key off:** power goes. Nothing needs saving. Settings are written only when they change.
 - **Night:** three brightness levels on a long press. An automatic one needs a light sensor the
   board does not have; see open questions.
-- **Rain and gloves:** the button does everything needed on the move. The touch screen is used
-  only in setup, and is ignored while the engine is above idle speed, because water on a
-  capacitive screen reads as fingers.
+- **Rain and gloves:** the button does everything. The touch screen is not used at all, because
+  water on a capacitive screen reads as fingers.
 
 ## Warnings
 
@@ -43,12 +42,17 @@ Defaults, all changeable in setup. The battery figures are the ones the voltage 
 
 | Reading | Amber | Red |
 |---|---|---|
-| Battery, AGM | under 12.6 V with the engine running | under 12.0 V, or over 15.2 V |
-| Battery, lithium | under 12.8 V with the engine running | under 12.0 V, or over 14.8 V |
+| Battery, AGM | under 12.6 V | under 12.0 V, or over 15.2 V |
+| Battery, lithium | under 12.8 V | under 12.0 V, or over 14.8 V |
 | Water | 105 °C | 115 °C |
 | Lambda, above a set throttle angle | leaner than 1.05 | leaner than 1.15 |
 | Engine speed | shift point: the rim flashes | |
 | Link | ECU lost | |
+
+A low battery counts only with the engine running and five seconds after it started, so cranking
+and a key-on check with the engine stopped do not set it off. Over-voltage counts at any time. Each
+warning has to last a second or more (three to five for a low battery) before it shows. Lean is
+judged on wideband input 1.
 
 The water and lambda figures are placeholders to be set from the workshop manual and from what
 the bike actually does. They are not advice.
@@ -62,10 +66,11 @@ the bike actually does. They are not advice.
 
 ## First-time setup
 
-The same way the box does it. With no settings stored, or with the button held at power-up, the
-display makes its own wifi network, "16M Dash". Join it, open the page it serves, choose the box's
-network from a list and type the box's code. It stores them and restarts. New firmware is loaded
-from the same page.
+The same way the box does it. With no box chosen, or with the button held for two seconds from
+power-up, the display makes its own wifi network, "16M Dash", and shows a password on its screen
+that is new each time. Join it, open the page it serves, choose the box's network from a list and
+type the box's code. It stores them and restarts. The limits and units are set on the same page,
+and new firmware is loaded from it.
 
 ## Later, and only if wanted
 
