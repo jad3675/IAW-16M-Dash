@@ -6,10 +6,12 @@
 #include <string>
 #include <vector>
 
+#include "dash_button.h"
 #include "dash_canvas.h"
 #include "dash_feed.h"
 #include "dash_model.h"
 #include "dash_pages.h"
+#include "dash_qr.h"
 
 #ifdef M16_BOX
 #include "m16_text.h"
@@ -319,13 +321,13 @@ static void testCanvas() {
     for (int state = 0; state < 4; state++) {
         m.link(state > 0, state > 1, state > 2, -55);
         m.tick(t += 500);
-        draw(c, m, "0.1");
+        draw(c, m, "0.2");
         CHECK(lit(px, 0, 0, SIZE, SIZE) > 1000);
     }
     Reading r = base();
     for (int p = 0; p < 4; p++) {
         run(m, t, r, 700);
-        draw(c, m, "0.1");
+        draw(c, m, "0.2");
         CHECK(lit(px, 0, 0, SIZE, SIZE) > 1500);
         m.press();
     }
@@ -340,6 +342,57 @@ static void testCanvas() {
     bool coloured = false;
     for (int i = 0; i < SIZE * SIZE; i++) if (px[i] == RED || px[i] == AMBER) coloured = true;
     CHECK(!coloured);
+}
+
+/** Holds the button for `ms`, sampled every 5 ms, and returns the events seen; `down` ones in `during`. */
+static ButtonEvent hold(Button& b, uint32_t& t, uint32_t ms, bool link, ButtonEvent& during) {
+    during = ButtonEvent::None;
+    for (uint32_t end = t + ms; t < end; t += 5) { ButtonEvent e = b.update(t, true, link); if (e != ButtonEvent::None) during = e; }
+    ButtonEvent after = ButtonEvent::None;
+    for (uint32_t end = t + 200; t < end; t += 5) { ButtonEvent e = b.update(t, false, link); if (e != ButtonEvent::None) after = e; }
+    return after;
+}
+
+static void testButton() {
+    std::printf("button\n");
+    Button b; uint32_t t = 1000; ButtonEvent d;
+    CHECK(hold(b, t, 100, false, d) == ButtonEvent::Press && d == ButtonEvent::None);
+    CHECK(hold(b, t, 900, false, d) == ButtonEvent::None && d == ButtonEvent::Hold);     // counts while still held
+    CHECK(hold(b, t, 9000, false, d) == ButtonEvent::None && d == ButtonEvent::Hold);    // never setup off the Link page
+    CHECK(hold(b, t, 100, true, d) == ButtonEvent::Press && d == ButtonEvent::None);
+    CHECK(hold(b, t, 900, true, d) == ButtonEvent::Hold && d == ButtonEvent::None);      // waits for the release
+    CHECK(hold(b, t, 3900, true, d) == ButtonEvent::Hold);
+    CHECK(hold(b, t, 4100, true, d) == ButtonEvent::Setup && d == ButtonEvent::None);    // only once let go
+    CHECK(b.holding() == Holding::No);
+    b.update(t, true, true); CHECK(b.holding() == Holding::No);
+    b.update(t + 1000, true, true); CHECK(b.holding() == Holding::KeepGoing);
+    b.update(t + 4000, true, true); CHECK(b.holding() == Holding::LetGo);
+    // readings arrive while it is held: it is an ordinary hold again
+    CHECK(b.update(t + 4100, true, false) == ButtonEvent::Hold && b.holding() == Holding::No);
+    CHECK(b.update(t + 4200, false, false) == ButtonEvent::None);
+    // contact bounce is one press
+    t += 10000; int presses = 0;
+    for (int i = 0; i < 400; i++, t++) {
+        bool down = i < 100 ? (i < 10 ? i % 2 == 0 : true) : i < 110 ? i % 2 == 1 : false;
+        if (b.update(t, down, false) == ButtonEvent::Press) presses++;
+    }
+    CHECK(presses == 1);
+}
+
+static void testQr() {
+    std::printf("wifi code\n");
+    char out[43];
+    CHECK(wifiText(out, sizeof out, "16M Dash", "4827-1946") && !std::strcmp(out, "WIFI:T:WPA;S:16M Dash;P:4827-1946;;"));
+    CHECK(wifiText(out, sizeof out, "a;b", "c\\d") && !std::strcmp(out, "WIFI:T:WPA;S:a\\;b;P:c\\\\d;;"));
+    CHECK(!wifiText(out, sizeof out, "a network name that is too long", "4827-1946"));
+    Qr q;
+    CHECK(!q.make("") && !q.make("0123456789012345678901234567890123456789012"));
+    CHECK(q.make("012345678901234567890123456789012345678901"));
+    // the whole pattern, as a checksum: it was compared square by square with another encoder's
+    CHECK(q.make("WIFI:T:WPA;S:16M Dash;P:4827-1946;;"));
+    uint32_t h = 2166136261u;
+    for (auto& row : q.dark) for (bool d : row) h = (h ^ uint32_t(d)) * 16777619u;
+    CHECK(h == 0xB73E56BFu);
 }
 
 #ifdef M16_BOX
@@ -395,6 +448,8 @@ int main() {
     testWarnings();
     testSettings();
     testCanvas();
+    testButton();
+    testQr();
 #ifdef M16_BOX
     testAgainstBox();
 #else

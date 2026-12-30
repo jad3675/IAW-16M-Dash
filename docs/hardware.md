@@ -16,7 +16,7 @@
 | Versions | Plain; -B with a plastic case; -G with a GPS receiver and antenna. A separate part, 1.75C, has an aluminium case. |
 | Price | $29.99 to $39.99 across the versions |
 
-The **-G** version is the one on order. Its GPS receiver, like the motion sensor, clock and card
+The **-G** version is the one in use. Its GPS receiver, like the motion sensor, clock and card
 slot on every version, is left switched off by this firmware; they are there for the logger idea
 in design.md.
 
@@ -83,7 +83,9 @@ The processor's own pull-up is enough. On the bench the board's own BOOT button 
 
 - Short press: next page, or put a warning away.
 - Held for 0.7 seconds: brightness, full to middle to dim and round again.
-- Held for two seconds from power-up: setup mode.
+- Held for four seconds on the Link page, then let go: setup mode.
+- Held for two seconds from power-up: setup mode. Not with the BOOT button, which held from power-up
+  puts the chip in its loading mode and leaves the screen black.
 
 Where it goes is a housing question: on the pod itself is simplest. A remote button by the left
 grip is nicer and is one more wire.

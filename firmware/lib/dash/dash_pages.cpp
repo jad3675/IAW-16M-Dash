@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstdio>
 
+#include "dash_qr.h"
+
 namespace dash {
 
 namespace {
@@ -149,7 +151,7 @@ void drawEngine(Canvas& c, const Model& m) {
     redDot(c, m);
 }
 
-void drawLink(Canvas& c, const Model& m, const char* version) {
+void drawLink(Canvas& c, const Model& m, const char* version, Holding held) {
     c.clear();
     const char* a = "";
     const char* b = "";
@@ -174,7 +176,11 @@ void drawLink(Canvas& c, const Model& m, const char* version) {
     }
     std::snprintf(t, sizeof t, "dash firmware %s", version);
     c.text(T18, CENTRE, 364, t, DIM);
-    c.text(T15, CENTRE, 410, "hold at power-up for setup", DIM);
+    switch (held) {
+        case Holding::No:        c.text(T15, CENTRE, 410, "hold 4 seconds for setup", DIM); break;
+        case Holding::KeepGoing: c.text(T18, CENTRE, 410, "keep holding", INK); break;
+        case Holding::LetGo:     c.text(T18, CENTRE, 410, "let go for setup", INK); break;
+    }
 }
 
 void drawWarning(Canvas& c, const Model& m, Warn w) {
@@ -221,24 +227,32 @@ void drawWarning(Canvas& c, const Model& m, Warn w) {
 void drawSetup(Canvas& c, const char* network, const char* password, const char* address) {
     c.clear();
     c.ring(226, 4, DIM);
-    c.text(N40, CENTRE, 104, "Setup", INK);
-    c.text(T18, CENTRE, 150, "join this wifi network", DIM);
-    c.text(T26, CENTRE, 184, network, INK);
-    c.text(T18, CENTRE, 228, "password", DIM);
-    c.text(N40, CENTRE, 270, password, INK);
-    c.text(T18, CENTRE, 314, "then open", DIM);
-    c.text(T26, CENTRE, 348, address, INK);
-    c.text(T15, CENTRE, 400, "turn the key off to leave", DIM);
+    char join[Qr::MAX_BYTES + 1];
+    Qr code;
+    if (wifiText(join, sizeof join, network, password) && code.make(join)) {
+        const int unit = 6, quiet = 4, side = (Qr::N + 2 * quiet) * unit, left = CENTRE - side / 2, top = 48;
+        c.box(left, top, side, side, INK);
+        for (int r = 0; r < Qr::N; r++)
+            for (int k = 0; k < Qr::N; k++)
+                if (code.dark[r][k]) c.box(left + (quiet + k) * unit, top + (quiet + r) * unit, unit, unit, BLACK);
+    } else {
+        c.text(N40, CENTRE, 170, "Setup", INK);
+    }
+    c.text(T18, CENTRE, 298, "scan, or join", DIM);
+    c.text(T22, CENTRE, 324, network, INK);
+    c.text(N34, CENTRE, 360, password, INK);
+    c.text(T18, CENTRE, 386, "then open", DIM);
+    c.text(T22, CENTRE, 412, address, INK);
 }
 
-void draw(Canvas& c, const Model& m, const char* version) {
+void draw(Canvas& c, const Model& m, const char* version, Holding held) {
     Warn w = m.showing();
     if (w != Warn::COUNT) { drawWarning(c, m, w); return; }
     switch (m.page()) {
         case Page::Ride: drawRide(c, m); break;
         case Page::Mixture: drawMixture(c, m); break;
         case Page::Engine: drawEngine(c, m); break;
-        default: drawLink(c, m, version); break;
+        default: drawLink(c, m, version, held); break;
     }
 }
 

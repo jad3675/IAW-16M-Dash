@@ -7,10 +7,10 @@ battery voltage, engine speed, and a warning when one of them is somewhere it sh
 No wire runs between the box and the display. The display needs switched 12 V at the dash and
 nothing else.
 
-**Status: the firmware is written and has never run on a board.** One display board is on order.
-Everything that does not need the board (reading the box's stream, the warnings, drawing the
-pages) is tested on a computer, including against the box's own firmware source. The part that does
-need it (the panel, the wifi, the button, setup mode) compiles and is untried. Every figure that
+**Status: it runs.** On 30 December 2026 firmware 0.1 ran on the real board (the -G version): the
+panel, setup mode, the wifi and the box's status messages all work. It has not yet shown live
+readings from an ECU, been on the bike, or been looked at in the sun. Firmware 0.2 changes how setup
+is reached and adds a code to scan; that part has not yet run on a board. Every figure that
 comes from a maker's page says so, and every guess is marked as a guess.
 [docs/open-questions.md](docs/open-questions.md) lists what is still to be found out.
 
@@ -24,7 +24,7 @@ comes from a maker's page says so, and every guess is marked as a guess.
 | Power | A sealed 12 V to 5 V USB-C converter, the kind sold for motorcycles | $10 |
 | Button | One sealed push button, to change page with gloves on | $3 |
 | Housing | Printed in ASA: bezel, cup, gasket, bracket | filament |
-| Firmware | [firmware/](firmware), version 0.1 | |
+| Firmware | [firmware/](firmware), version 0.2 | |
 
 No circuit board has to be designed or ordered for the first version. That is on purpose.
 

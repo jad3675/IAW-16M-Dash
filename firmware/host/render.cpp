@@ -54,7 +54,7 @@ int main(int argc, char** argv) {
         drawEngine(c, m); save(dir, "engine");
         r.batteryV = 15.4f;
         for (int i = 0; i < 40; i++, t += 33) { m.tick(t); m.sample(r); }
-        draw(c, m, "0.1"); save(dir, "warning");
+        draw(c, m, "0.2"); save(dir, "warning");
         m.press();
         m.tick(t); m.sample(r);
         drawRide(c, m); save(dir, "ride-put-away");
@@ -76,19 +76,20 @@ int main(int argc, char** argv) {
         drawRide(c, m); save(dir, "ride-stale");
         r.waterC = 108; m.tick(t); m.sample(r);
         for (int i = 0; i < 40; i++, t += 33) { m.tick(t); m.sample(r); }
-        draw(c, m, "0.1"); save(dir, "warning-amber");
+        draw(c, m, "0.2"); save(dir, "warning-amber");
     }
     {   // the link page in each state
         Settings s; Model m(s);
         m.tick(1000);
-        drawLink(c, m, "0.1"); save(dir, "link-unset");
+        drawLink(c, m, "0.2"); save(dir, "link-unset");
         m.link(true, false, false, 0);
-        drawLink(c, m, "0.1"); save(dir, "link");
+        drawLink(c, m, "0.2"); save(dir, "link");
         m.link(true, true, true, -61); m.status("waiting for the ECU");
-        drawLink(c, m, "0.1"); save(dir, "link-waiting");
+        drawLink(c, m, "0.2"); save(dir, "link-waiting");
+        drawLink(c, m, "0.2", Holding::LetGo); save(dir, "link-let-go");
         m.sample(reading()); m.tick(1100);
         m.tick(5000); m.status("ECU lost"); m.tick(5100);
-        draw(c, m, "0.1"); save(dir, "warning-ecu-lost");
+        draw(c, m, "0.2"); save(dir, "warning-ecu-lost");
         drawSetup(c, "16M Dash", "4827-1946", "192.168.4.1"); save(dir, "setup");
     }
     return 0;

@@ -1,7 +1,7 @@
 # The pages
 
 Made by the firmware's own drawing code, run on a computer, at the screen's real size of
-466 x 466. They are not photographs: the firmware has not run on a board yet, and a real panel
+466 x 466. They are not photographs, and a real panel
 will differ in colour and brightness. The numbers in them are made up.
 `python3 run_tests.py --pictures` makes them again.
 
@@ -77,7 +77,8 @@ which of these is true: looking for the box, joined and waiting for the ECU, ECU
 | ![](screens/warning-amber.png) | An amber warning. |
 | ![](screens/warning-ecu-lost.png) | The box has said it lost the ECU. |
 | ![](screens/link-waiting.png) | Joined to the box, which is waiting for the ECU. The line under the dots is the box's own words. |
-| ![](screens/setup.png) | Setup mode. The password is new each time. |
+| ![](screens/setup.png) | Setup mode. The password is new each time, and the code joins the network when scanned. |
+| ![](screens/link-let-go.png) | The Link page with the button held for four seconds. |
 | ![](screens/engine-fahrenheit.png) | °F, if chosen in setup. |
 
 ## Against burn-in

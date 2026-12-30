@@ -5,7 +5,9 @@ anything.
 
 ## 1. One board, on the desk. About $35.
 
-The -G board is on order. Load this repo's firmware over USB-C (`cd firmware && pio run -t upload`).
+Done so far, 30 December 2026: the -G board arrived, 0.1 loaded, the panel, setup mode and wifi work.
+
+Load this repo's firmware over USB-C (`cd firmware && pio run -t upload`).
 With no box chosen it starts in setup mode, which is itself the first test: the panel lights, the
 text is the right way up and in the middle, and the setup page can be reached. Then:
 

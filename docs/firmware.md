@@ -1,13 +1,16 @@
 # Firmware
 
-Version 0.1. **It has never run on a board.** What that means, exactly:
+Version 0.2. What has been tried, and on what:
 
 | Part | State |
 |---|---|
 | Reading the box's stream | Tested on a computer, including against the box's own source that writes it |
-| Readings, ages, link state, warnings, pages and brightness steps | Tested on a computer |
+| Readings, ages, link state, warnings, pages, brightness steps, what the button means | Tested on a computer |
 | Drawing the pages | Tested on a computer; the pictures in [screens.md](screens.md) are its output |
-| Panel, wifi, button, stored settings, setup page, firmware upload | Compiles for the board. Untried. |
+| Panel, setup page, stored settings, joining the box, its status messages | Work on the real board (0.1, 30 December 2026) |
+| Live readings from an ECU | Not yet seen on the board |
+| Setup from the Link page, the code to scan (new in 0.2) | Compile, and tested on a computer. Not yet run on a board. |
+| Loading new firmware from the setup page | Not yet tried |
 
 ## Building and loading
 
@@ -27,11 +30,16 @@ Without PlatformIO, the whole thing can be loaded from one file with Espressif's
 
 ```
 pip install esptool
-esptool --chip esp32s3 write_flash 0x0 16M-Dash-firmware-0.1-full.bin
+esptool --chip esp32s3 write_flash 0x0 16M-Dash-firmware-0.2-full.bin
 ```
 
 The `-full` file is the bootloader, partition table and firmware together, for a first load at
-address 0. The plain `.bin` is the firmware alone, for the setup page's "Load new firmware".
+address 0; the address must be `0x0`, or the board shows nothing. It clears the stored settings. The plain `.bin` is the firmware alone, for the setup page's "Load new firmware", or over
+USB at `0x10000`, which keeps the settings.
+
+With nothing installed, Espressif's page at https://espressif.github.io/esptool-js/ does the same from
+Chrome or Edge. Change its address box, which starts at `0x1000`. Unplug the board and plug it back in
+afterwards.
 
 With the box's repo cloned beside this one (or its path in `M16_BOX`), the tests also run the
 box's own `m16_text.h` and check that every line it writes is read back as the values the box
@@ -133,7 +141,7 @@ Things worth knowing about the box's side:
 ## Starting up, in order
 
 1. Panel on at its dimmest.
-2. Button held for two seconds, or no box chosen: setup mode. Otherwise look for the stored
+2. Setup asked for from the Link page, the button held for two seconds, or no box chosen: setup mode. Otherwise look for the stored
    network; the Link page says "Looking for the box".
 3. Joined: ask for `/events`. "Found the box".
 4. First status line: "Waiting for the ECU", with the box's words beneath.
@@ -144,8 +152,13 @@ are on a bench together.
 
 ## Setup mode and updates
 
+To get there, hold the button for four seconds on the Link page and let go when it says so. The
+display restarts into setup. It waits for the button to be let go because the board's BOOT button,
+held through a restart, may put the chip in its loading mode. The button on GPIO 16 can also be held for
+two seconds from power-up; the BOOT button cannot, for the same reason.
+
 In setup mode the display is an access point called "16M Dash" with a password it makes up each
-time and shows on its screen. Its page at `http://192.168.4.1/` lists the wifi networks it can
+time and shows on its screen, with a code a phone's camera can scan to join. Its page at `http://192.168.4.1/` lists the wifi networks it can
 see, takes the box's code, the battery type, units and the limits, and has a link to load a new
 `.bin`. Saving restarts it. Turning the key off leaves setup mode without changing anything.
 

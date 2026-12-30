@@ -66,9 +66,10 @@ the bike actually does. They are not advice.
 
 ## First-time setup
 
-The same way the box does it. With no box chosen, or with the button held for two seconds from
-power-up, the display makes its own wifi network, "16M Dash", and shows a password on its screen
-that is new each time. Join it, open the page it serves, choose the box's network from a list and
+The same way the box does it. With no box chosen,
+or after holding the button for four seconds on the Link page, the display makes its own wifi network,
+"16M Dash", and shows a password that is new each time and a code to scan. Join it, open the page it
+serves, choose the box's network from a list and
 type the box's code. It stores them and restarts. The limits and units are set on the same page,
 and new firmware is loaded from it.
 

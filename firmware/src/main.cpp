@@ -4,7 +4,8 @@
 // lib/dash; this file is the part that needs the board: the panel, the wifi, the button, stored
 // settings, and setup mode. It sends nothing to the box but one GET for /events.
 //
-// NOT YET RUN ON A BOARD. It compiles; the panel, wifi and setup page are untried.
+// 0.1 ran on the real board: panel, setup page, wifi and the box's status. docs/firmware.md says what
+// has not been tried yet.
 
 #include <Arduino.h>
 #include <Arduino_GFX_Library.h>
@@ -14,12 +15,13 @@
 #include <WiFi.h>
 #include <esp_random.h>
 
+#include "dash_button.h"
 #include "dash_canvas.h"
 #include "dash_feed.h"
 #include "dash_model.h"
 #include "dash_pages.h"
 
-#define DASH_VERSION "0.1"
+#define DASH_VERSION "0.2"
 
 // ---- the board, from the maker's pin_config.h and hardware reference -------------------------
 constexpr int LCD_CS = 12, LCD_SCLK = 38, LCD_D0 = 4, LCD_D1 = 5, LCD_D2 = 6, LCD_D3 = 7, LCD_RESET = 39;
@@ -27,7 +29,7 @@ constexpr int BUTTON = 16;        // expansion header pin 8, to ground through t
 constexpr int BOOT_BUTTON = 0;    // the board's own BOOT button does the same job, for the bench
 
 constexpr uint8_t LEVELS[3] = {30, 110, 255};
-constexpr uint32_t HOLD_MS = 700, SETUP_HOLD_MS = 2000;
+constexpr uint32_t SETUP_HOLD_MS = 2000;
 constexpr uint32_t QUIET_MS = 5000;           // a stream with nothing on it for this long is dead: the box speaks every second
 constexpr uint32_t RETRY_MS = 2000;
 constexpr uint32_t SAVE_AFTER_MS = 3000;      // settings are stored this long after the last change, to spare the flash
@@ -75,16 +77,21 @@ bool chosen() { return stored.network[0] && strlen(stored.code) == 6; }
 // ---- the button -------------------------------------------------------------------------------
 bool buttonDown() { return digitalRead(BUTTON) == LOW || digitalRead(BOOT_BUTTON) == LOW; }
 
+dash::Button theButton;
+
 void button(uint32_t now) {
-    static bool was = false, held = false;
-    static uint32_t since = 0, changedAt = 0;
-    bool down = buttonDown();
-    if (down != was && now - changedAt < 30) return;        // contact bounce
-    if (down && !was) { since = now; held = false; }
-    if (down && !held && now - since >= HOLD_MS) { held = true; if (!setupMode) model.hold(); }
-    if (!down && was && !held && !setupMode) model.press();
-    if (down != was) changedAt = now;
-    was = down;
+    bool onLink = !setupMode && model.showing() == dash::Warn::COUNT && model.page() == dash::Page::Link;
+    dash::ButtonEvent e = theButton.update(now, buttonDown(), onLink);
+    if (setupMode) return;
+    if (e == dash::ButtonEvent::Press) model.press();
+    else if (e == dash::ButtonEvent::Hold) model.hold();
+    else if (e == dash::ButtonEvent::Setup) {
+        // restart into setup, so that it always begins from the same clean state
+        if (dirty) save();
+        prefs.putBool("setup", true);
+        delay(100);
+        ESP.restart();
+    }
 }
 
 // ---- the panel --------------------------------------------------------------------------------
@@ -95,7 +102,7 @@ void show(uint32_t now) {
     dash::Canvas canvas(frame);
     canvas.shift(at[0], at[1]);
     if (setupMode) dash::drawSetup(canvas, "16M Dash", setupPassword, WiFi.softAPIP().toString().c_str());
-    else dash::draw(canvas, model, DASH_VERSION);
+    else dash::draw(canvas, model, DASH_VERSION, theButton.holding());
     panel->draw16bitRGBBitmap(0, 0, frame, dash::SIZE, dash::SIZE);
 
     // brightness: the rider's level, and the lowest once the engine has been stopped for a minute
@@ -291,11 +298,14 @@ void setup() {
     panel->setBrightness(LEVELS[0]);
     shownLevel = LEVELS[0];
 
-    // held from power-up for two seconds: setup. So is having no box chosen.
+    // asked for from the Link page, held from power-up for two seconds, or no box chosen: setup.
+    // The BOOT button cannot be the one held from power-up: that puts the chip in its loading mode.
+    bool asked = prefs.getBool("setup", false);
+    if (asked) prefs.remove("setup");                          // once: turning the key off leaves setup
     bool held = buttonDown();
     for (uint32_t t = millis(); held && millis() - t < SETUP_HOLD_MS;) { held = buttonDown(); delay(10); }
     Serial.printf("16M Dash %s\n", DASH_VERSION);
-    if (held || !chosen()) startSetup();
+    if (asked || held || !chosen()) startSetup();
     else {
         WiFi.mode(WIFI_STA);
         WiFi.setAutoReconnect(true);
