@@ -13,20 +13,27 @@
 #include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <Wire.h>
+#include <esp_ota_ops.h>
 #include <esp_random.h>
+#include <esp_timer.h>
 
 #include "dash_button.h"
 #include "dash_canvas.h"
 #include "dash_feed.h"
+#include "dash_firmware.h"
 #include "dash_model.h"
 #include "dash_pages.h"
 
-#define DASH_VERSION "0.2"
+#define DASH_VERSION "0.3"
 
 // ---- the board, from the maker's pin_config.h and hardware reference -------------------------
 constexpr int LCD_CS = 12, LCD_SCLK = 38, LCD_D0 = 4, LCD_D1 = 5, LCD_D2 = 6, LCD_D3 = 7, LCD_RESET = 39;
-constexpr int BUTTON = 16;        // expansion header pin 8, to ground through the button. Free on every version.
-constexpr int BOOT_BUTTON = 0;    // the board's own BOOT button does the same job, for the bench
+constexpr int BUTTON = 16;        // the header pin marked IO16, to ground through a button, if one is fitted
+constexpr int BOOT_BUTTON = 0;    // the board's own BOOT button does the same job
+constexpr int I2C_SDA = 15, I2C_SCL = 14;
+constexpr uint8_t EXPANDER = 0x20, EXPANDER_PWR = 1 << 4;    // TCA9554: the PWR button is its P4, high while pressed
+constexpr uint8_t POWER_CHIP = 0x34;                         // AXP2101
 
 constexpr uint8_t LEVELS[3] = {30, 110, 255};
 constexpr uint32_t SETUP_HOLD_MS = 2000;
@@ -34,6 +41,9 @@ constexpr uint32_t QUIET_MS = 5000;           // a stream with nothing on it for
 constexpr uint32_t RETRY_MS = 2000;
 constexpr uint32_t SAVE_AFTER_MS = 3000;      // settings are stored this long after the last change, to spare the flash
 constexpr uint32_t IDLE_DIM_MS = 60000;
+constexpr uint32_t TRIAL_MS = 180000;         // new firmware has this long to be kept
+constexpr uint32_t STEADY_MS = 60000;         // running this long is not a crash at start
+constexpr uint32_t CRASHES = 3;               // this many starts in a row that crashed: setup mode
 
 Arduino_DataBus* bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_D0, LCD_D1, LCD_D2, LCD_D3);
 Arduino_CO5300* panel = new Arduino_CO5300(bus, LCD_RESET, 0 /* rotation */, dash::SIZE, dash::SIZE, 6, 0, 0, 0);
@@ -74,15 +84,110 @@ void save() { prefs.putBytes("stored", &stored, sizeof stored); }
 
 bool chosen() { return stored.network[0] && strlen(stored.code) == 6; }
 
-// ---- the button -------------------------------------------------------------------------------
+// ---- new firmware on trial --------------------------------------------------------------------
+// Once the case is closed the USB port is out of reach, so a bad version has to undo itself. The
+// loader starts a version that came over wifi once, and goes back to the one before it on the next
+// start unless this one has been marked good. Arduino would mark it good by itself, before anything has
+// been shown to work, so that is turned off here and a press of a button does it: proof that the
+// panel, the loop and a button work. A crash, a hang or the key going off all end in the old version.
+extern "C" bool verifyRollbackLater() { return true; }
+
+bool trial = false, wifiUp = false;
+uint32_t trialSince = 0;
+esp_timer_handle_t trialEnd = nullptr;
+
+void startTrial() {
+    esp_ota_img_states_t state;
+    trial = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK && state == ESP_OTA_IMG_PENDING_VERIFY;
+    if (!trial) return;
+    trialSince = millis();
+    // on its own timer, so that it comes even if the loop has hung
+    esp_timer_create_args_t args = {};
+    args.callback = [](void*) { esp_restart(); };
+    args.name = "trial";
+    if (esp_timer_create(&args, &trialEnd) != ESP_OK || esp_timer_start_once(trialEnd, uint64_t(TRIAL_MS) * 1000) != ESP_OK) ESP.restart();
+    Serial.println("New firmware, on trial: press a button to keep it");
+}
+
+void keep() {
+    if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) { Serial.println("Could not mark the new firmware good"); return; }
+    esp_timer_stop(trialEnd);
+    trial = false;
+    Serial.println("Kept");
+}
+
+// Firmware that was kept and crashes later: after a few in a row, start in setup, where another can be loaded.
+RTC_NOINIT_ATTR uint32_t crashMark, crashCount;
+
+bool crashing() {
+    esp_reset_reason_t why = esp_reset_reason();
+    bool crash = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT;
+    if (crashMark != 0x16DA54 || !crash) { crashMark = 0x16DA54; crashCount = 0; }
+    if (crash) crashCount++;
+    return crashCount >= CRASHES;
+}
+
+// ---- the buttons ------------------------------------------------------------------------------
+bool readRegister(uint8_t chip, uint8_t reg, uint8_t& value) {
+    Wire.beginTransmission(chip);
+    Wire.write(reg);
+    if (Wire.endTransmission(false) != 0 || Wire.requestFrom(chip, uint8_t(1)) != 1) return false;
+    value = uint8_t(Wire.read());
+    return true;
+}
+
+bool writeRegister(uint8_t chip, uint8_t reg, uint8_t value) {
+    Wire.beginTransmission(chip);
+    Wire.write(reg);
+    Wire.write(value);
+    return Wire.endTransmission() == 0;
+}
+
+bool pwrReady = false, pwrDown = false;
+uint32_t pwrTriedAt = 0, pwrReadAt = 0;
+
+/** PWR is wired to the power chip, which turns the board off when it is held. Stop that, then read it as a button. */
+void startPwr() {
+    uint8_t v;
+    bool off = readRegister(POWER_CHIP, 0x22, v) && writeRegister(POWER_CHIP, 0x22, v & ~0x02) && readRegister(POWER_CHIP, 0x22, v) && !(v & 0x02);
+    bool in = readRegister(EXPANDER, 3, v) && writeRegister(EXPANDER, 3, v | EXPANDER_PWR);
+    pwrReady = off && in;
+    static bool said = false;
+    if (pwrReady || !said) Serial.printf("PWR button: %s\n", pwrReady ? "ready, and holding it no longer turns the board off" : !off ? "the power chip did not answer" : "the chip it is read through did not answer");
+    said = true;
+}
+
+void readPwr(uint32_t now) {
+    if (!pwrReady) {
+        pwrDown = false;
+        if (now - pwrTriedAt < 2000) return;
+        pwrTriedAt = now;
+        startPwr();
+        return;
+    }
+    if (now - pwrReadAt < 10) return;
+    pwrReadAt = now;
+    uint8_t v;
+    if (readRegister(EXPANDER, 0, v)) pwrDown = v & EXPANDER_PWR;
+    else pwrReady = false;
+}
+
 bool buttonDown() { return digitalRead(BUTTON) == LOW || digitalRead(BOOT_BUTTON) == LOW; }
 
-dash::Button theButton;
+dash::Button theButton, pwrButton;
 
 void button(uint32_t now) {
     bool onLink = !setupMode && model.showing() == dash::Warn::COUNT && model.page() == dash::Page::Link;
-    dash::ButtonEvent e = theButton.update(now, buttonDown(), onLink);
+    readPwr(now);
+    dash::ButtonEvent e = theButton.update(now, buttonDown(), onLink && !trial);
+    dash::ButtonEvent p = pwrButton.update(now, pwrDown, false);
+    if (trial) {
+        if (wifiUp && (e == dash::ButtonEvent::Press || p == dash::ButtonEvent::Press)) keep();
+        return;
+    }
     if (setupMode) return;
+    if (p == dash::ButtonEvent::Press) model.press(true);
+    else if (p == dash::ButtonEvent::Hold) model.hold(true);
     if (e == dash::ButtonEvent::Press) model.press();
     else if (e == dash::ButtonEvent::Hold) model.hold();
     else if (e == dash::ButtonEvent::Setup) {
@@ -101,7 +206,8 @@ void show(uint32_t now) {
     const int8_t* at = walk[(now / 60000) % 8];
     dash::Canvas canvas(frame);
     canvas.shift(at[0], at[1]);
-    if (setupMode) dash::drawSetup(canvas, "16M Dash", setupPassword, WiFi.softAPIP().toString().c_str());
+    if (trial) dash::drawTrial(canvas, DASH_VERSION, wifiUp, int((TRIAL_MS - min(TRIAL_MS, now - trialSince) + 999) / 1000));
+    else if (setupMode) dash::drawSetup(canvas, "16M Dash", setupPassword, WiFi.softAPIP().toString().c_str());
     else dash::draw(canvas, model, DASH_VERSION, theButton.holding());
     panel->draw16bitRGBBitmap(0, 0, frame, dash::SIZE, dash::SIZE);
 
@@ -249,30 +355,43 @@ void pageSave() {
 void pageUpdate() {
     server.send(200, "text/html; charset=utf-8", String(FPSTR(PAGE_HEAD)) +
                 "<h1>Load new firmware</h1><form method=post action=/update enctype=multipart/form-data><label>The firmware file, ending in .bin</label>"
-                "<input type=file name=firmware accept=.bin required><button>Load it</button></form><p><small>This is " DASH_VERSION ". Do not turn the key off while it loads.</small>");
+                "<input type=file name=firmware accept=.bin required><button>Load it</button></form><p>When it has started, the display asks for a press of a button to keep the new "
+                "firmware. Without one it goes back to this version after three minutes.<p><small>This is " DASH_VERSION ". Do not turn the key off while it loads.</small>");
 }
+
+dash::FirmwareCheck fileCheck;
 
 void startSetup() {
     setupMode = true;
     uint32_t r = esp_random();
     snprintf(setupPassword, sizeof setupPassword, "%04u-%04u", unsigned(r % 10000), unsigned((r >> 16) % 10000));
     WiFi.mode(WIFI_AP_STA);                                    // the station half is only for listing networks
-    WiFi.softAP("16M Dash", setupPassword);
+    wifiUp = WiFi.softAP("16M Dash", setupPassword);
     server.on("/", HTTP_GET, pageSetup);
     server.on("/save", HTTP_POST, pageSave);
     server.on("/update", HTTP_GET, pageUpdate);
     server.on("/update", HTTP_POST,
               [] {
-                  bool ok = !Update.hasError();
+                  const char* wrong = dash::words(fileCheck.verdict());
+                  bool ok = !*wrong && !Update.hasError();
                   server.send(ok ? 200 : 500, "text/html; charset=utf-8",
-                              String(FPSTR(PAGE_HEAD)) + (ok ? "<h1>Loaded</h1>The display is restarting." : "<h1>That did not load</h1>The old firmware is still there. <a href=/update>Try again</a>"));
+                              String(FPSTR(PAGE_HEAD)) + (ok ? String("<h1>Loaded</h1>The display is restarting. <b>Press a button on it to keep the new firmware.</b>")
+                                                                  : "<h1>That did not load</h1>" + String(wrong) + " The old firmware is still there. <a href=/update>Try again</a>"));
                   if (ok) { delay(800); ESP.restart(); }
               },
               [] {
                   HTTPUpload& up = server.upload();
-                  if (up.status == UPLOAD_FILE_START) Update.begin(UPDATE_SIZE_UNKNOWN);
-                  else if (up.status == UPLOAD_FILE_WRITE) Update.write(up.buf, up.currentSize);
-                  else if (up.status == UPLOAD_FILE_END) Update.end(true);
+                  if (up.status == UPLOAD_FILE_START) { fileCheck.reset(); Update.begin(UPDATE_SIZE_UNKNOWN); }
+                  else if (up.status == UPLOAD_FILE_WRITE) {
+                      fileCheck.push(up.buf, up.currentSize);
+                      if (fileCheck.startsWell()) Update.write(up.buf, up.currentSize);
+                      else if (Update.isRunning()) Update.abort();
+                  }
+                  else if (up.status == UPLOAD_FILE_END) {
+                      // the boot slot changes only in end(), so a file that fails here changes nothing
+                      if (fileCheck.verdict() == dash::FirmwareCheck::Verdict::Ok) Update.end(true);
+                      else if (Update.isRunning()) Update.abort();
+                  }
                   else if (up.status == UPLOAD_FILE_ABORTED) Update.abort();
               });
     server.onNotFound([] { server.sendHeader("Location", "/"); server.send(302); });
@@ -285,6 +404,10 @@ void setup() {
     Serial.begin(115200);
     pinMode(BUTTON, INPUT_PULLUP);
     pinMode(BOOT_BUTTON, INPUT_PULLUP);
+    Wire.begin(I2C_SDA, I2C_SCL, 400000);
+    Wire.setTimeOut(20);
+    startTrial();
+    bool unwell = crashing();
     prefs.begin("dash");
     load();
 
@@ -292,6 +415,7 @@ void setup() {
     if (!frame) frame = static_cast<dash::Colour*>(malloc(sizeof(dash::Colour) * dash::SIZE * dash::SIZE));
     if (!panel->begin() || !frame) {
         Serial.println("The panel or its memory did not start. Nothing can be shown.");
+        if (trial) ESP.restart();                              // and so back to the version before
         while (true) delay(1000);
     }
     panel->fillScreen(0);
@@ -304,10 +428,12 @@ void setup() {
     if (asked) prefs.remove("setup");                          // once: turning the key off leaves setup
     bool held = buttonDown();
     for (uint32_t t = millis(); held && millis() - t < SETUP_HOLD_MS;) { held = buttonDown(); delay(10); }
+    startPwr();
     Serial.printf("16M Dash %s\n", DASH_VERSION);
-    if (asked || held || !chosen()) startSetup();
+    if (unwell) Serial.println("It has crashed several times in a row: starting in setup");
+    if (unwell || asked || held || !chosen()) startSetup();
     else {
-        WiFi.mode(WIFI_STA);
+        wifiUp = WiFi.mode(WIFI_STA);
         WiFi.setAutoReconnect(true);
         WiFi.begin(stored.network, (String("16m-") + stored.code).c_str());
         Serial.printf("Looking for \"%s\"\n", stored.network);
@@ -319,6 +445,7 @@ void loop() {
     uint32_t now = millis();
     model.tick(now);
     button(now);
+    if (now >= STEADY_MS) crashCount = 0;
     if (setupMode) server.handleClient();
     else listen(now);
 

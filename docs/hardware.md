@@ -27,8 +27,10 @@ Pins the firmware uses, from the maker's hardware reference and `pin_config.h`:
 | Panel chip select, clock | 12, 38 |
 | Panel data 0 to 3 | 4, 5, 6, 7 |
 | Panel reset | 39 |
-| The button | 16 (expansion header pin 8) |
+| A button of your own, optional | 16 (the header pin marked IO16) |
 | The board's BOOT button, which does the same | 0 |
+| The board's PWR button | none: through the TCA9554 expander, P4 |
+| I2C: expander, power chip | SDA 15, SCL 14 |
 
 Brightness is a command to the panel, not a pin. On the -G version GPIO 17 and 18, the other two
 header pins, may be wired to the GPS receiver, which is why the button is on 16.
@@ -78,7 +80,9 @@ plug goes into the board inside the housing.
 
 ## The button
 
-One sealed momentary button, wired between pin 8 of the 8-pin header (GPIO 16) and pin 2 (ground).
+The board's own BOOT and PWR are enough, pressed through the case. A separate sealed momentary button
+can be wired between the header pins marked IO16 and G. Go by the marking: the maker's hardware table
+numbers IO16 as pin 8, but its schematic and its drawing both put it sixth from the 5V end.
 The processor's own pull-up is enough. On the bench the board's own BOOT button does the same.
 
 - Short press: next page, or put a warning away.
@@ -96,7 +100,7 @@ grip is nicer and is one more wire.
 switched 12 V --- 2 A fuse --- [12 V to 5 V converter] === USB-C === [display board]
 ground ----------------------- [12 V to 5 V converter]
 
-[display board] header pin 8 (GPIO 16) --- button --- header pin 2 (GND)
+[display board] header pin IO16 --- button (optional) --- header pin G
 ```
 
 Two wires to the bike. Use the same connector family as the box's leads: a 2-way Superseal.

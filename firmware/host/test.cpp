@@ -9,6 +9,7 @@
 #include "dash_button.h"
 #include "dash_canvas.h"
 #include "dash_feed.h"
+#include "dash_firmware.h"
 #include "dash_model.h"
 #include "dash_pages.h"
 #include "dash_qr.h"
@@ -321,13 +322,13 @@ static void testCanvas() {
     for (int state = 0; state < 4; state++) {
         m.link(state > 0, state > 1, state > 2, -55);
         m.tick(t += 500);
-        draw(c, m, "0.2");
+        draw(c, m, "0.3");
         CHECK(lit(px, 0, 0, SIZE, SIZE) > 1000);
     }
     Reading r = base();
     for (int p = 0; p < 4; p++) {
         run(m, t, r, 700);
-        draw(c, m, "0.2");
+        draw(c, m, "0.3");
         CHECK(lit(px, 0, 0, SIZE, SIZE) > 1500);
         m.press();
     }
@@ -377,6 +378,45 @@ static void testButton() {
         if (b.update(t, down, false) == ButtonEvent::Press) presses++;
     }
     CHECK(presses == 1);
+}
+
+static void testBothButtons() {
+    std::printf("both buttons\n");
+    Settings s; Model m(s); m.tick(1);
+    m.press(true); CHECK(s.page == uint8_t(Page::Link));          // back from the first is the last
+    m.press(true); CHECK(s.page == uint8_t(Page::Engine));
+    m.press();     CHECK(s.page == uint8_t(Page::Link));
+    m.press();     CHECK(s.page == uint8_t(Page::Ride));
+    CHECK(s.brightness == 2);
+    m.hold();      CHECK(s.brightness == 1);
+    m.hold(true);  CHECK(s.brightness == 2);
+    m.hold(true);  CHECK(s.brightness == 0);
+    CHECK(m.takeDirty());
+}
+
+static void testFirmwareCheck() {
+    std::printf("firmware file\n");
+    using V = FirmwareCheck::Verdict;
+    std::string good(4000, '\0');
+    good[0] = char(0xE9); good[32] = 0x32; good[33] = 0x54; good[34] = char(0xCD); good[35] = char(0xAB);
+    std::string other = good, full = good;
+    good.replace(1500, 23, "<h1>16M Dash setup</h1>");
+    full[32] = 0; full.replace(1500, 23, "<h1>16M Dash setup</h1>");
+    auto judge = [](const std::string& f, size_t piece) {
+        FirmwareCheck c;
+        for (size_t i = 0; i < f.size(); i += piece) c.push(reinterpret_cast<const uint8_t*>(f.data()) + i, std::min(piece, f.size() - i));
+        return c.verdict();
+    };
+    for (size_t piece : {1u, 7u, 1436u, 4000u}) {
+        CHECK(judge(good, piece) == V::Ok);
+        CHECK(judge(other, piece) == V::NotDash);
+        CHECK(judge(full, piece) == V::NotPlain);
+        CHECK(judge("<html>not firmware</html> and some more text after it", piece) == V::NotFirmware);
+        CHECK(judge("", piece) == V::NotFirmware);
+    }
+    std::string twice = good; twice.replace(1488, 12, "<h1>16M Das<");   // a near miss right before it
+    twice.replace(1499, 23, "<h1>16M Dash setup</h1>");
+    CHECK(judge(twice, 11) == V::Ok);
 }
 
 static void testQr() {
@@ -449,6 +489,8 @@ int main() {
     testSettings();
     testCanvas();
     testButton();
+    testBothButtons();
+    testFirmwareCheck();
     testQr();
 #ifdef M16_BOX
     testAgainstBox();

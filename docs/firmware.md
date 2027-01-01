@@ -1,6 +1,6 @@
 # Firmware
 
-Version 0.2. What has been tried, and on what:
+Version 0.3. What has been tried, and on what:
 
 | Part | State |
 |---|---|
@@ -9,7 +9,10 @@ Version 0.2. What has been tried, and on what:
 | Drawing the pages | Tested on a computer; the pictures in [screens.md](screens.md) are its output |
 | Panel, setup page, stored settings, joining the box, its status messages | Work on the real board (0.1, 30 December 2026) |
 | Live readings from an ECU | Not yet seen on the board |
-| Setup from the Link page, the code to scan (new in 0.2) | Compile, and tested on a computer. Not yet run on a board. |
+| Setup from the Link page, the code to scan (0.2) | Compile, and tested on a computer. Not yet run on a board. |
+| Going back to the old firmware (0.3) | The code from `main.cpp` was run in Espressif's emulator with the real loader: kept when told to, and back to the old version after a crash and after a hang. Not yet run on a board. |
+| The PWR button, and stopping it turning the board off (0.3) | Compile. From the maker's hardware reference and the power chip's driver. Not yet run on a board. |
+| Refusing a file that is not this firmware (0.3) | Tested on a computer on the real files |
 | Loading new firmware from the setup page | Not yet tried |
 
 ## Building and loading
@@ -30,12 +33,14 @@ Without PlatformIO, the whole thing can be loaded from one file with Espressif's
 
 ```
 pip install esptool
-esptool --chip esp32s3 write_flash 0x0 16M-Dash-firmware-0.2-full.bin
+esptool --chip esp32s3 write_flash 0x0 16M-Dash-firmware-0.3-full.bin
 ```
 
 The `-full` file is the bootloader, partition table and firmware together, for a first load at
 address 0; the address must be `0x0`, or the board shows nothing. It clears the stored settings. The plain `.bin` is the firmware alone, for the setup page's "Load new firmware", or over
-USB at `0x10000`, which keeps the settings.
+USB at `0x10000`, which keeps the settings. Use `0x10000` only on a board that has never been updated
+over wifi: after that the running copy may be in the other slot, and the one loaded by cable is not
+started. The `-full` file always works.
 
 With nothing installed, Espressif's page at https://espressif.github.io/esptool-js/ does the same from
 Chrome or Edge. Change its address box, which starts at `0x1000`. Unplug the board and plug it back in
@@ -161,6 +166,35 @@ In setup mode the display is an access point called "16M Dash" with a password i
 time and shows on its screen, with a code a phone's camera can scan to join. Its page at `http://192.168.4.1/` lists the wifi networks it can
 see, takes the box's code, the battery type, units and the limits, and has a link to load a new
 `.bin`. Saving restarts it. Turning the key off leaves setup mode without changing anything.
+
+### New firmware is on trial
+
+With the case closed the USB port is out of reach, so a bad version has to undo itself. The first time
+a version that came over wifi runs, the display shows its number, a count down from three minutes, and
+asks for a press of a button to keep it. That press shows that the panel, the loop, the wifi and a
+button all work. Without it the old version comes back: when the count ends, if it crashes, if it
+hangs, or if the key is turned off first. The count runs on its own timer, so a hang does not stop it.
+
+It cannot catch everything. A version that is kept and turns out wrong later stays. If it crashes three
+times in a row it starts in setup mode, where another can be loaded. If setup mode itself is broken, the
+case has to come open. So try the setup page before relying on a version that changes it.
+
+The setup page refuses the `-full` file, other firmware such as the box's, and anything that is not
+firmware.
+
+## The buttons
+
+| | BOOT | PWR |
+|---|---|---|
+| Short press | next page | page before |
+| Long press | dimmer | brighter |
+| Four seconds on the Link page, then let go | setup | |
+| Any short press with a warning up | puts it away | the same |
+
+PWR goes to the power chip (AXP2101, address 0x34), which turns the board off when it is held. At start
+the firmware clears bit 1 of its register 0x22, which stops that, and reads the button through the
+TCA9554 expander (0x20, P4, high while pressed). If either chip does not answer, PWR does nothing, BOOT
+still works, and it tries again every two seconds.
 
 ## Not in this version
 

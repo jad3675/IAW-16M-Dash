@@ -135,17 +135,17 @@ Page Model::page() const {
     return Page(cfg.page);
 }
 
-void Model::press() {
+void Model::press(bool back) {
     bool any = false;
     for (int i = 0; i < int(Warn::COUNT); i++)
         if (state[i] == State::Up) { state[i] = State::Away; any = true; }
     if (any) return;
-    cfg.page = uint8_t((cfg.page + 1) % uint8_t(Page::COUNT));
+    cfg.page = uint8_t((cfg.page + (back ? uint8_t(Page::COUNT) - 1 : 1)) % uint8_t(Page::COUNT));
     dirty = true;
 }
 
-void Model::hold() {
-    cfg.brightness = uint8_t((cfg.brightness + 2) % 3);    // full, middle, dim, full
+void Model::hold(bool up) {
+    cfg.brightness = uint8_t((cfg.brightness + (up ? 1 : 2)) % 3);    // down: full, middle, dim, full
     dirty = true;
 }
 

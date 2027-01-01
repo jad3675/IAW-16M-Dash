@@ -224,6 +224,24 @@ void drawWarning(Canvas& c, const Model& m, Warn w) {
     c.text(T15, CENTRE, 408, "press to put away", DIM);
 }
 
+void drawTrial(Canvas& c, const char* version, bool ready, int seconds) {
+    c.clear();
+    c.ring(226, 4, AMBER);
+    c.text(T18, CENTRE, 104, "new firmware", DIM);
+    c.text(N54, CENTRE, 168, version, INK);
+    char t[40];
+    if (ready) {
+        c.text(T22, CENTRE, 232, "press a button", INK);
+        c.text(T22, CENTRE, 262, "to keep it", INK);
+    } else {
+        c.text(T22, CENTRE, 246, "starting", DIM);
+    }
+    std::snprintf(t, sizeof t, "%d", seconds);
+    c.text(N40, CENTRE, 326, t, AMBER);
+    c.text(T15, CENTRE, 362, "then the old one comes back", DIM);
+    c.text(T15, CENTRE, 384, "so does turning the key off", DIM);
+}
+
 void drawSetup(Canvas& c, const char* network, const char* password, const char* address) {
     c.clear();
     c.ring(226, 4, DIM);

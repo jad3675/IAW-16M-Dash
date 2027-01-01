@@ -9,8 +9,9 @@ nothing else.
 
 **Status: it runs.** On 30 December 2026 firmware 0.1 ran on the real board (the -G version): the
 panel, setup mode, the wifi and the box's status messages all work. It has not yet shown live
-readings from an ECU, been on the bike, or been looked at in the sun. Firmware 0.2 changes how setup
-is reached and adds a code to scan; that part has not yet run on a board. Every figure that
+readings from an ECU, been on the bike, or been looked at in the sun. Firmware 0.2 and 0.3
+change how setup is reached, add a code to scan, make the PWR button useful and let a bad update
+undo itself; none of that has run on a board yet. Every figure that
 comes from a maker's page says so, and every guess is marked as a guess.
 [docs/open-questions.md](docs/open-questions.md) lists what is still to be found out.
 
@@ -22,9 +23,9 @@ comes from a maker's page says so, and every guess is marked as a guess.
 |---|---|---|
 | Screen and processor | Waveshare ESP32-S3-Touch-AMOLED-1.75: 1.75 in round AMOLED, 466 x 466, with the processor, wifi, flash and a USB-C port on one board | $30 to $40 |
 | Power | A sealed 12 V to 5 V USB-C converter, the kind sold for motorcycles | $10 |
-| Button | One sealed push button, to change page with gloves on | $3 |
+| Buttons | The board's own BOOT and PWR, through the case | |
 | Housing | Printed in ASA: bezel, cup, gasket, bracket | filament |
-| Firmware | [firmware/](firmware), version 0.2 | |
+| Firmware | [firmware/](firmware), version 0.3 | |
 
 No circuit board has to be designed or ordered for the first version. That is on purpose.
 

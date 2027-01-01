@@ -79,6 +79,7 @@ which of these is true: looking for the box, joined and waiting for the ECU, ECU
 | ![](screens/link-waiting.png) | Joined to the box, which is waiting for the ECU. The line under the dots is the box's own words. |
 | ![](screens/setup.png) | Setup mode. The password is new each time, and the code joins the network when scanned. |
 | ![](screens/link-let-go.png) | The Link page with the button held for four seconds. |
+| ![](screens/trial.png) | New firmware, the first time it runs. |
 | ![](screens/engine-fahrenheit.png) | °F, if chosen in setup. |
 
 ## Against burn-in

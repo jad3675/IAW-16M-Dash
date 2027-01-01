@@ -54,10 +54,10 @@ public:
     void status(const char* words) override;
     /** From the wifi side: whether a box is chosen, joined, and the stream is open. */
     void link(bool chosen, bool joined, bool streaming, int rssi);
-    /** Short press. Puts warnings away if any are up; otherwise goes to the next page. */
-    void press();
-    /** Long press. Steps the brightness. */
-    void hold();
+    /** Short press. Puts warnings away if any are up; otherwise goes on a page, or back one. */
+    void press(bool back = false);
+    /** Long press. Steps the brightness down, or up, and round again. */
+    void hold(bool up = false);
     /** True once, after a press or hold changed a setting that should be stored. */
     bool takeDirty() { bool d = dirty; dirty = false; return d; }
 
